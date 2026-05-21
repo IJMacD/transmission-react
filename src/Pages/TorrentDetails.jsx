@@ -7,6 +7,8 @@ import { useDataLog } from '../hooks/useDataLog';
 import { ProgressGraph } from '../Components/ProgressGraph';
 import PieceMap from '../Components/PieceMap';
 
+/** @typedef {import('../..').Torrent} Torrent */
+/** @typedef {import('../..').FileSystemMapping} FileSystemMapping */
 /** @typedef {{ id: number, tier: number, host: string, announce: string, isBackup: boolean, hasAnnounced: boolean, hasScraped: boolean, announceState: number, lastAnnounceTime: number, lastAnnounceResult: string, lastScrapeTime: number, lastScrapeResult: string, seederCount: number, leecherCount: number, scrapeState: number, nextAnnounceTime: number, nextScrapeTime: number }} TrackerStat */
 /** @typedef {{ address: string, clientName: string, clientIsChoked: boolean, clientIsInterested: boolean, flagStr: string, isDownloadingFrom: boolean, isEncrypted: boolean, isIncoming: boolean, isUploadingTo: boolean, isUTP: boolean, peerIsChoked: boolean, peerIsInterested: boolean, port: number, progress: number, rateToClient: number, rateToPeer: number }} PeerStat */
 
@@ -35,7 +37,7 @@ const PEER_DIRECTION_LABELS = {
  *
  * @param {object} props
  * @param {Torrent} props.torrent
- * @param {import('../Transmission').default} props.transmission
+ * @param {Transmission} props.transmission
  * @param {FileSystemMapping[]} props.pathMappings
  * @returns
  */
@@ -46,7 +48,7 @@ export function TorrentDetails({ torrent, transmission, pathMappings }) {
   const [ downloadAverage, setDownloadAverage ] = useState(torrent ? torrent.rateDownload : NaN);
   const [ uploadAverage, setUploadAverage ] = useState(torrent ? torrent.rateUpload : NaN);
 
-  const [ pieceHighlightRange, setPieceHighlightRange ] = useState(/** @type {[number, number]} */(null));
+  const [pieceHighlightRange, setPieceHighlightRange] = useState(/** @type {[number, number]|null} */(null));
 
   useEffect(() => {
     if (torrent) {
@@ -77,6 +79,9 @@ export function TorrentDetails({ torrent, transmission, pathMappings }) {
     transmission.startTorrent(torrent.id);
   }
 
+  /**
+   * @param {string} path
+   */
   function handleRename (path) {
     const segs = path.replace(/\/$/, "").split("/");
     const oldName = segs[segs.length-1];
@@ -86,6 +91,9 @@ export function TorrentDetails({ torrent, transmission, pathMappings }) {
     }
   }
 
+  /**
+   * @param {string | any[]} file
+   */
   function handleFileHoverStart (file) {
     let cumlSize = 0;
     for (const f of torrent.files) {
@@ -97,6 +105,9 @@ export function TorrentDetails({ torrent, transmission, pathMappings }) {
     setPieceHighlightRange([firstPiece, lastPiece]);
   }
 
+  /**
+   * @param {string | any[]} file
+   */
   function handleFileHoverEnd (file) {
     setPieceHighlightRange(null);
   }
@@ -495,7 +506,10 @@ export function TorrentDetails({ torrent, transmission, pathMappings }) {
                 )}
                 {peerStats.map(peer => (
                   <tr key={`${peer.address}/${peer.port}`}>
-                    <td>{peer.address}:{peer.port}</td>
+                    <td>
+                      <img src={`https://dbip.ijmacd.com/ip/${peer.address}.png`} alt="" className="TorrentDetails-PeerFlag" onError={(e) => e.currentTarget.style.display = "none"} />
+                      {peer.address}:{peer.port}
+                    </td>
                     <td>
                       <div>{peer.clientName || "—"}</div>
                     </td>
@@ -518,6 +532,12 @@ export function TorrentDetails({ torrent, transmission, pathMappings }) {
   );
 }
 
+/**
+ * 
+ * @param {object} props
+ * @param {PeerStat[]} props.peers 
+ * @returns 
+ */
 export function PeerIcons ({ peers }) {
     return (
       <div className="PeerIcons">
