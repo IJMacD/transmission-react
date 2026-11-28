@@ -126,14 +126,17 @@ function TransferGraphic ({ downloadRate, uploadRate, compact = false }) {
     let width = 0;
     let height = 0;
     let dpr = 1;
-    const cssHeight = compact ? 36 : 96;
-    const minWidth = compact ? 64 : 280;
+    const cssHeight = compact ? 28 : 96;
+    /** Compact cells must stay fixed so table layout cannot stretch them. */
+    const compactWidth = 72;
     const spawnFactor = compact ? 16 : 28;
     const speedScale = compact ? 120 : 180;
 
     function resize () {
       const parent = canvas.parentElement;
-      const cssWidth = Math.max(minWidth, parent?.clientWidth || canvas.clientWidth || minWidth);
+      const cssWidth = compact
+        ? compactWidth
+        : Math.max(280, parent?.clientWidth || canvas.clientWidth || 280);
       dpr = window.devicePixelRatio || 1;
       width = cssWidth;
       height = cssHeight;
@@ -225,15 +228,17 @@ function TransferGraphic ({ downloadRate, uploadRate, compact = false }) {
     }
 
     resize();
-    const ro = new ResizeObserver(resize);
-    if (canvas.parentElement) {
+    /** @type {ResizeObserver?} */
+    let ro = null;
+    if (!compact && canvas.parentElement) {
+      ro = new ResizeObserver(resize);
       ro.observe(canvas.parentElement);
     }
     raf = requestAnimationFrame(frame);
 
     return () => {
       cancelAnimationFrame(raf);
-      ro.disconnect();
+      ro?.disconnect();
     };
   }, [compact]);
 
@@ -267,15 +272,14 @@ function ClientStatsSection ({ stats }) {
   }
 
   const maxCount = Math.max(...stats.map(s => s.count));
-  const logMax = Math.log1p(maxCount);
 
   return (
     <div className="PeerStats-Clients">
       <h2>Clients</h2>
-      <p className="hint">Bar width is log-scaled by peer count; each bar is split horizontally by version.</p>
+      <p className="hint">Bar width is proportional to peer count; each bar is split horizontally by version.</p>
       <ul className="PeerStats-ClientList">
         {stats.map((row, index) => {
-          const widthPct = logMax > 0 ? (Math.log1p(row.count) / logMax) * 100 : 0;
+          const widthPct = maxCount > 0 ? (row.count / maxCount) * 100 : 0;
           const color = CLIENT_BAR_COLORS[index % CLIENT_BAR_COLORS.length];
           return (
             <li key={row.family} className="PeerStats-ClientRow">
