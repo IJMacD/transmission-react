@@ -187,7 +187,7 @@ function App() {
         }
 
         if (selectedFilter === "unfinished") {
-          return torrent.percentDone !== 1;
+          return torrent.status === Transmission.STATUS_STOPPED && torrent.percentDone !== 1;
         }
 
         if (selectedFilter === "finished") {
@@ -199,7 +199,7 @@ function App() {
 
   const visibleDownloadingTorrents = visibleTorrents.filter(t => t.status === Transmission.STATUS_DOWNLOAD || t.status === Transmission.STATUS_DOWNLOAD_WAIT);
   const visibleUploadingTorrents = visibleTorrents.filter(t => t.status === Transmission.STATUS_SEED || t.status === Transmission.STATUS_SEED_WAIT);
-  const visibleUnfinishedTorrents = visibleTorrents.filter(t => t.percentDone !== 1);
+  const visibleUnfinishedTorrents = visibleTorrents.filter(t => t.status === Transmission.STATUS_STOPPED && t.percentDone !== 1);
   const visibleFinishedTorrents = visibleTorrents.filter(t => t.percentDone === 1);
 
   function setSelected (page, filter, torrentID) {
@@ -310,7 +310,7 @@ function App() {
             { visibleUnfinishedTorrents.length > 0 &&
               <>
                 <h2>Unfinished ({visibleUnfinishedTorrents.length})</h2>
-                <TorrentList torrents={sortBy(visibleUnfinishedTorrents, "percentDone", true)} onTorrentClick={selectTorrent} />
+                <TorrentList torrents={sortBy(visibleUnfinishedTorrents, "percentDone", true)} onTorrentClick={selectTorrent} compact />
               </>
             }
             { visibleFinishedTorrents.length > 0 &&

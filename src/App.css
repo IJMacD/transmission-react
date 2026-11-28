@@ -356,6 +356,56 @@ dd > .TreeItem {
     margin-bottom: 1.5rem;
 }
 
+.SearchPage-Status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.SearchPage-Status p {
+  margin: 0;
+  flex: 1;
+}
+
+.SearchPage-Unavailable {
+  color: #b45309;
+}
+
+.SearchPage-Error {
+  color: #b91c1c;
+}
+
+.SearchPage-Added {
+  color: #15803d;
+}
+
+.SearchPage-SettingsToggle {
+  flex-shrink: 0;
+}
+
+.SearchPage-Settings {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+  padding: 1rem;
+  background: #fff;
+  border: 1px solid #e7edf5;
+  border-radius: 12px;
+}
+
+.TorrentEntry--compact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.75rem;
+}
+
+.TorrentEntry-Name {
+  font-weight: 500;
+}
+
 .SearchBox {
   flex: 1;
   font-size: 1rem;
