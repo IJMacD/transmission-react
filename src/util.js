@@ -125,6 +125,9 @@ export function resolveCoverUrl (downloadDir, files, pathMappings) {
   return `${base}/${file}`;
 }
 
+/** Release / quality / group tokens that should not feed placeholder initials. */
+const INITIALS_SKIP_RE = /^(?:webrip|webdl|web|bluray|bdrip|brrip|hdtv|dvdrip|hdrip|pdtv|cam|telesync|x264|x265|h264|h265|hevc|aac|ac3|dts|truehd|atmos|flac|remux|proper|repack|internal|extended|unrated|directors?|cut|multi|dual|subs?|subbed|dubbed|yts|yify|rarbg|ettv|mx|amzn|nf|dsnp|hulu|uhd|hdr10?|sdr|10bit|8bit|hdr|complete|limited|readnfo)$/i;
+
 /**
  * @param {string} name
  * @returns {string}
@@ -134,7 +137,8 @@ export function torrentInitials (name) {
     return "?";
   }
   const parts = (name.match(/[A-Za-z0-9]+/g) || [])
-    .filter(part => !/^\d+$/.test(part));
+    .filter(part => !/^\d/.test(part))
+    .filter(part => !INITIALS_SKIP_RE.test(part));
   if (parts.length >= 2) {
     return (parts[0][0] + parts[1][0]).toUpperCase();
   }
