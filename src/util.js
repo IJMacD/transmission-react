@@ -58,3 +58,89 @@ export function isActive (torrent) {
 export function isRecentlyFinished (torrent) {
   return Date.now() - (torrent.doneDate * 1000) < (7 * 24 * 60 * 60 * 1000);
 }
+
+const IMAGE_EXT_RE = /\.(jpe?g|png|webp|gif)$/i;
+const COVER_NAME_RE = /(cover|poster|folder|thumb)/i;
+
+/**
+ * @param {string} downloadDir
+ * @param {{ base: string, path: string }[]} pathMappings
+ * @returns {string|null}
+ */
+export function resolvePathMapping (downloadDir, pathMappings) {
+  if (!downloadDir || !pathMappings?.length) {
+    return null;
+  }
+  const found = pathMappings.find(m => downloadDir.startsWith(m.base));
+  if (!found) {
+    return null;
+  }
+  return found.path + downloadDir.substring(found.base.length);
+}
+
+/**
+ * @param {{ name: string }[]} files
+ * @returns {string|null} relative file path within the torrent
+ */
+export function pickCoverFile (files) {
+  if (!files?.length) {
+    return null;
+  }
+  const images = files.filter(f => IMAGE_EXT_RE.test(f.name));
+  if (!images.length) {
+    return null;
+  }
+  const preferred = images.find(f => {
+    const base = f.name.split("/").pop() || f.name;
+    return COVER_NAME_RE.test(base);
+  });
+  return (preferred || images[0]).name;
+}
+
+/**
+ * @param {string} downloadDir
+ * @param {{ name: string }[]} files
+ * @param {{ base: string, path: string }[]} pathMappings
+ * @returns {string|null}
+ */
+export function resolveCoverUrl (downloadDir, files, pathMappings) {
+  const mappedBase = resolvePathMapping(downloadDir, pathMappings);
+  const coverFile = pickCoverFile(files);
+  if (!mappedBase || !coverFile) {
+    return null;
+  }
+  const base = mappedBase.replace(/\/$/, "");
+  const file = coverFile.replace(/^\//, "");
+  return `${base}/${file}`;
+}
+
+/**
+ * @param {string} name
+ * @returns {string}
+ */
+export function torrentInitials (name) {
+  if (!name) {
+    return "?";
+  }
+  const parts = name.replace(/[._]+/g, " ").trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  }
+  return name.slice(0, 2).toUpperCase();
+}
+
+/**
+ * @param {string|number|undefined|null} mime
+ * @returns {string}
+ */
+export function mimePlaceholderLabel (mime) {
+  if (mime == null || mime === "" || mime === 0) {
+    return "FILE";
+  }
+  const text = String(mime);
+  const slash = text.indexOf("/");
+  if (slash >= 0) {
+    return text.slice(0, slash).toUpperCase();
+  }
+  return text.toUpperCase().slice(0, 8);
+}
