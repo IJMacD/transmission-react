@@ -1271,7 +1271,7 @@ dd > .TreeItem {
 }
 
 .PeerStats-Table {
-  min-width: 48rem;
+  min-width: 56rem;
 }
 
 .PeerStats-Flags {
@@ -1319,7 +1319,15 @@ dd > .TreeItem {
 
 .PeerStats-TransferCanvas--compact {
   height: 36px;
+  width: 7.5rem;
+  min-width: 7.5rem;
   border-radius: 6px;
+}
+
+.PeerStats-TransferCell {
+  width: 8rem;
+  min-width: 8rem;
+  vertical-align: middle;
 }
 
 .PeerStats-Clients {
@@ -1339,12 +1347,6 @@ dd > .TreeItem {
   grid-template-columns: minmax(7rem, 12rem) 1fr;
   gap: 0.75rem;
   align-items: center;
-}
-
-.PeerStats-ClientMain {
-  display: grid;
-  gap: 0.35rem;
-  min-width: 0;
 }
 
 .PeerStats-ClientLabel {
