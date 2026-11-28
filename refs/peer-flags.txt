@@ -14,6 +14,7 @@ L: peer has been or discovered via Local Peer Discovery
 O: optimistic unchoke
 P: peer is communicating and transporting data over uTP
 S: peer is snubbed
+T: peer is connected via µTP / uTP (Transmission; µTorrent uses P for the same)
 U: currently uploading to the peer (interested and not choked)
 u: the peer wants your client to upload, but your client doesn't want to (interested and choked)
 X: peer was included in peer lists obtained through Peer Exchange (PEX)

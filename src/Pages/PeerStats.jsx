@@ -17,6 +17,7 @@ const PEER_FLAG_MEANINGS = {
   O: "Optimistic unchoke",
   P: "Peer is communicating and transporting data over uTP",
   S: "Peer is snubbed",
+  T: "Peer is connected via µTP (uTP)",
   U: "Currently uploading to the peer (interested and not choked)",
   u: "The peer wants your client to upload, but your client doesn't want to (interested and choked)",
   X: "Peer was included in peer lists obtained through Peer Exchange (PEX)",
