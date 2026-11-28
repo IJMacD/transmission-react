@@ -129,8 +129,8 @@ function TransferGraphic ({ downloadRate, uploadRate, compact = false }) {
     const cssHeight = compact ? 28 : 96;
     /** Compact cells must stay fixed so table layout cannot stretch them. */
     const compactWidth = 72;
-    const spawnFactor = compact ? 16 : 28;
-    const speedScale = compact ? 120 : 180;
+    /** Particles/sec at full activity — same for mini and full. */
+    const spawnFactor = 22;
 
     function resize () {
       const parent = canvas.parentElement;
@@ -158,6 +158,18 @@ function TransferGraphic ({ downloadRate, uploadRate, compact = false }) {
       return Math.min(1, Math.log1p(rate / 1024) / Math.log1p((50 * 1024 * 1024) / 1024));
     }
 
+    /**
+     * Speed in px/s scaled to canvas width so crossing time matches
+     * between the mini column and the full-width chart.
+     * @param {number} rate
+     */
+    function particleSpeed (rate) {
+      const a = activity(rate);
+      // ~1.4s to cross at low activity, ~0.5s at high activity
+      const widthsPerSec = 0.5 + a * 1.3 + Math.random() * 0.15;
+      return Math.max(width, 1) * widthsPerSec;
+    }
+
     function spawn (kind, midY) {
       const above = kind === "down";
       const band = height * (compact ? 0.22 : 0.28);
@@ -167,7 +179,7 @@ function TransferGraphic ({ downloadRate, uploadRate, compact = false }) {
       particles.push({
         x: goingLeft ? width + 6 : -6,
         y: midY + (above ? -1 : 1) * (compact ? 4 : 8 + Math.random() * band),
-        vx: (goingLeft ? -1 : 1) * (30 + activity(rate) * speedScale + Math.random() * 30),
+        vx: (goingLeft ? -1 : 1) * particleSpeed(rate),
         kind,
         size: (compact ? 1.6 : 2.5) + Math.random() * (compact ? 1.6 : 2.5),
       });
@@ -339,9 +351,7 @@ function PeerTable ({ peers, showTorrentNames = false }) {
           </tr>
         </thead>
         <tbody>
-          {peers.map(p => {
-            const hasTransfer = (p.rateToClient || 0) > 0 || (p.rateToPeer || 0) > 0;
-            return (
+          {peers.map(p => (
               <tr key={`${p.address}:${p.port}`}>
                 <td>
                   <img
@@ -354,15 +364,11 @@ function PeerTable ({ peers, showTorrentNames = false }) {
                 </td>
                 <td>{p.clientName || "—"}</td>
                 <td className="PeerStats-TransferCell">
-                  {hasTransfer ? (
-                    <TransferGraphic
-                      downloadRate={p.rateToClient || 0}
-                      uploadRate={p.rateToPeer || 0}
-                      compact
-                    />
-                  ) : (
-                    <span className="hint">—</span>
-                  )}
+                  <TransferGraphic
+                    downloadRate={p.rateToClient || 0}
+                    uploadRate={p.rateToPeer || 0}
+                    compact
+                  />
                 </td>
                 <td className={p.rateToClient > 0 ? "PeerStats-Rate PeerStats-Rate--down" : "PeerStats-Rate"}>
                   {p.rateToClient > 0 ? formatBytesPerSecond(p.rateToClient) : "—"}
@@ -380,8 +386,7 @@ function PeerTable ({ peers, showTorrentNames = false }) {
                   </td>
                 )}
               </tr>
-            );
-          })}
+          ))}
         </tbody>
       </table>
     </div>
