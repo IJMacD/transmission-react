@@ -1317,6 +1317,11 @@ dd > .TreeItem {
   border-radius: 10px;
 }
 
+.PeerStats-TransferCanvas--compact {
+  height: 36px;
+  border-radius: 6px;
+}
+
 .PeerStats-Clients {
   margin: 0 0 1.5rem;
 }
@@ -1334,6 +1339,12 @@ dd > .TreeItem {
   grid-template-columns: minmax(7rem, 12rem) 1fr;
   gap: 0.75rem;
   align-items: center;
+}
+
+.PeerStats-ClientMain {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
 }
 
 .PeerStats-ClientLabel {

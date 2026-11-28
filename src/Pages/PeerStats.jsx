@@ -99,8 +99,9 @@ export function PeerStats ({ torrents }) {
  * @param {object} props
  * @param {number} props.downloadRate
  * @param {number} props.uploadRate
+ * @param {boolean} [props.compact]
  */
-function TransferGraphic ({ downloadRate, uploadRate }) {
+function TransferGraphic ({ downloadRate, uploadRate, compact = false }) {
   const canvasRef = useRef(/** @type {HTMLCanvasElement?} */(null));
   const ratesRef = useRef({ downloadRate, uploadRate });
   ratesRef.current = { downloadRate, uploadRate };
@@ -125,11 +126,14 @@ function TransferGraphic ({ downloadRate, uploadRate }) {
     let width = 0;
     let height = 0;
     let dpr = 1;
+    const cssHeight = compact ? 36 : 96;
+    const minWidth = compact ? 64 : 280;
+    const spawnFactor = compact ? 16 : 28;
+    const speedScale = compact ? 120 : 180;
 
     function resize () {
       const parent = canvas.parentElement;
-      const cssWidth = Math.max(280, parent?.clientWidth || canvas.clientWidth || 600);
-      const cssHeight = 96;
+      const cssWidth = Math.max(minWidth, parent?.clientWidth || canvas.clientWidth || minWidth);
       dpr = window.devicePixelRatio || 1;
       width = cssWidth;
       height = cssHeight;
@@ -153,15 +157,16 @@ function TransferGraphic ({ downloadRate, uploadRate }) {
 
     function spawn (kind, midY) {
       const above = kind === "down";
-      const band = height * 0.28;
+      const band = height * (compact ? 0.22 : 0.28);
+      const rate = kind === "down" ? ratesRef.current.downloadRate : ratesRef.current.uploadRate;
+      // Download: right→left above the line. Upload: left→right below.
+      const goingLeft = kind === "down";
       particles.push({
-        x: kind === "down" ? -6 : width + 6,
-        y: midY + (above ? -1 : 1) * (8 + Math.random() * band),
-        vx: (kind === "down" ? 1 : -1) * (40 + activity(
-          kind === "down" ? ratesRef.current.downloadRate : ratesRef.current.uploadRate
-        ) * 180 + Math.random() * 40),
+        x: goingLeft ? width + 6 : -6,
+        y: midY + (above ? -1 : 1) * (compact ? 4 : 8 + Math.random() * band),
+        vx: (goingLeft ? -1 : 1) * (30 + activity(rate) * speedScale + Math.random() * 30),
         kind,
-        size: 2.5 + Math.random() * 2.5,
+        size: (compact ? 1.6 : 2.5) + Math.random() * (compact ? 1.6 : 2.5),
       });
     }
 
@@ -172,9 +177,8 @@ function TransferGraphic ({ downloadRate, uploadRate }) {
       const downA = activity(ratesRef.current.downloadRate);
       const upA = activity(ratesRef.current.uploadRate);
 
-      // Spawn rate scales with log activity (pieces/sec).
-      spawnAccDown += downA * 28 * dt;
-      spawnAccUp += upA * 28 * dt;
+      spawnAccDown += downA * spawnFactor * dt;
+      spawnAccUp += upA * spawnFactor * dt;
       while (spawnAccDown >= 1) {
         spawnAccDown -= 1;
         spawn("down", midY);
@@ -193,19 +197,21 @@ function TransferGraphic ({ downloadRate, uploadRate }) {
       ctx.lineTo(width, midY);
       ctx.stroke();
 
-      ctx.fillStyle = "#64748b";
-      ctx.font = "11px system-ui, sans-serif";
-      ctx.textAlign = "left";
-      ctx.fillText(`⬇️ ${formatBytesPerSecond(ratesRef.current.downloadRate)}`, 8, 14);
-      ctx.textAlign = "right";
-      ctx.fillText(`⬆️ ${formatBytesPerSecond(ratesRef.current.uploadRate)}`, width - 8, height - 6);
+      if (!compact) {
+        ctx.fillStyle = "#64748b";
+        ctx.font = "11px system-ui, sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(`⬇️ ${formatBytesPerSecond(ratesRef.current.downloadRate)}`, 8, 14);
+        ctx.textAlign = "right";
+        ctx.fillText(`⬆️ ${formatBytesPerSecond(ratesRef.current.uploadRate)}`, width - 8, height - 6);
+      }
 
       particles = particles.filter(p => {
         p.x += p.vx * dt;
-        if (p.kind === "down" && p.x > width + 10) {
+        if (p.kind === "down" && p.x < -10) {
           return false;
         }
-        if (p.kind === "up" && p.x < -10) {
+        if (p.kind === "up" && p.x > width + 10) {
           return false;
         }
         ctx.beginPath();
@@ -229,20 +235,31 @@ function TransferGraphic ({ downloadRate, uploadRate }) {
       cancelAnimationFrame(raf);
       ro.disconnect();
     };
-  }, []);
+  }, [compact]);
+
+  if (compact) {
+    return (
+      <canvas
+        ref={canvasRef}
+        className="PeerStats-TransferCanvas PeerStats-TransferCanvas--compact"
+        aria-label="Client transfer rates"
+        title={`⬇️ ${formatBytesPerSecond(downloadRate)} · ⬆️ ${formatBytesPerSecond(uploadRate)}`}
+      />
+    );
+  }
 
   return (
     <div className="PeerStats-Transfer">
       <h2>Transfer</h2>
       <canvas ref={canvasRef} className="PeerStats-TransferCanvas" aria-label="Peer transfer rates animation" />
-      <p className="hint">Green pieces move left→right above the line (download). Red pieces move right→left below (upload). Density and speed scale with log(rate).</p>
+      <p className="hint">Green pieces move right→left above the line (download). Red pieces move left→right below (upload). Density and speed scale with log(rate).</p>
     </div>
   );
 }
 
 /**
  * @param {object} props
- * @param {{ family: string, count: number, versions: { version: string, count: number }[] }[]} props.stats
+ * @param {{ family: string, count: number, downloadRate: number, uploadRate: number, versions: { version: string, count: number }[] }[]} props.stats
  */
 function ClientStatsSection ({ stats }) {
   if (!stats.length) {
@@ -255,7 +272,7 @@ function ClientStatsSection ({ stats }) {
   return (
     <div className="PeerStats-Clients">
       <h2>Clients</h2>
-      <p className="hint">Bar width is log-scaled by peer count; each bar is split horizontally by version.</p>
+      <p className="hint">Bar width is log-scaled by peer count; each bar is split horizontally by version. Mini transfer strips show that client family’s rates.</p>
       <ul className="PeerStats-ClientList">
         {stats.map((row, index) => {
           const widthPct = logMax > 0 ? (Math.log1p(row.count) / logMax) * 100 : 0;
@@ -266,27 +283,34 @@ function ClientStatsSection ({ stats }) {
                 <span className="PeerStats-ClientName">{row.family}</span>
                 <span className="hint">{row.count}</span>
               </div>
-              <div className="PeerStats-ClientBarTrack">
-                <div className="PeerStats-ClientBar" style={{ width: `${Math.max(widthPct, 4)}%` }}>
-                  {row.versions.map((ver, vIndex) => {
-                    const segPct = row.count > 0 ? (ver.count / row.count) * 100 : 0;
-                    const shade = 1 - (vIndex / Math.max(row.versions.length, 1)) * 0.35;
-                    return (
-                      <div
-                        key={`${row.family}-${ver.version}`}
-                        className="PeerStats-ClientSegment"
-                        style={{
-                          width: `${segPct}%`,
-                          background: color,
-                          filter: `brightness(${shade})`,
-                        }}
-                        title={`${row.family} ${ver.version}: ${ver.count}`}
-                      >
-                        {segPct >= 14 ? ver.version : ""}
-                      </div>
-                    );
-                  })}
+              <div className="PeerStats-ClientMain">
+                <div className="PeerStats-ClientBarTrack">
+                  <div className="PeerStats-ClientBar" style={{ width: `${Math.max(widthPct, 4)}%` }}>
+                    {row.versions.map((ver, vIndex) => {
+                      const segPct = row.count > 0 ? (ver.count / row.count) * 100 : 0;
+                      const shade = 1 - (vIndex / Math.max(row.versions.length, 1)) * 0.35;
+                      return (
+                        <div
+                          key={`${row.family}-${ver.version}`}
+                          className="PeerStats-ClientSegment"
+                          style={{
+                            width: `${segPct}%`,
+                            background: color,
+                            filter: `brightness(${shade})`,
+                          }}
+                          title={`${row.family} ${ver.version}: ${ver.count}`}
+                        >
+                          {segPct >= 14 ? ver.version : ""}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
+                <TransferGraphic
+                  downloadRate={row.downloadRate}
+                  uploadRate={row.uploadRate}
+                  compact
+                />
               </div>
             </li>
           );
@@ -532,25 +556,37 @@ export function parseClientName (clientName) {
  * @param {any[]} peers
  */
 function buildClientStats (peers) {
-  /** @type {Map<string, Map<string, number>>} */
+  /** @type {Map<string, { versions: Map<string, number>, downloadRate: number, uploadRate: number }>} */
   const byFamily = new Map();
 
   for (const peer of peers) {
     const { family, version } = parseClientName(peer.clientName);
     if (!byFamily.has(family)) {
-      byFamily.set(family, new Map());
+      byFamily.set(family, {
+        versions: new Map(),
+        downloadRate: 0,
+        uploadRate: 0,
+      });
     }
-    const versions = byFamily.get(family);
-    versions.set(version, (versions.get(version) || 0) + 1);
+    const entry = byFamily.get(family);
+    entry.versions.set(version, (entry.versions.get(version) || 0) + 1);
+    entry.downloadRate += peer.rateToClient || 0;
+    entry.uploadRate += peer.rateToPeer || 0;
   }
 
   return [...byFamily.entries()]
-    .map(([family, versions]) => {
-      const versionRows = [...versions.entries()]
+    .map(([family, entry]) => {
+      const versionRows = [...entry.versions.entries()]
         .map(([version, count]) => ({ version, count }))
         .sort((a, b) => b.count - a.count || a.version.localeCompare(b.version));
       const count = versionRows.reduce((sum, row) => sum + row.count, 0);
-      return { family, count, versions: versionRows };
+      return {
+        family,
+        count,
+        downloadRate: entry.downloadRate,
+        uploadRate: entry.uploadRate,
+        versions: versionRows,
+      };
     })
     .sort((a, b) => b.count - a.count || a.family.localeCompare(b.family));
 }
