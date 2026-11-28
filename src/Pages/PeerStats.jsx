@@ -131,7 +131,8 @@ function TransferGraphic ({ downloadRate, uploadRate, compact = false }) {
     const compactWidth = 72;
     /** Reference width for the full chart's original absolute px/s feel. */
     const REFERENCE_WIDTH = 800;
-    const spawnFactor = 28;
+    /** Full chart only — mini spawn is scaled separately so density stays readable. */
+    const fullSpawnFactor = 28;
 
     function resize () {
       const parent = canvas.parentElement;
@@ -175,16 +176,20 @@ function TransferGraphic ({ downloadRate, uploadRate, compact = false }) {
 
     function spawn (kind, midY) {
       const above = kind === "down";
-      const band = height * (compact ? 0.22 : 0.28);
       const rate = kind === "down" ? ratesRef.current.downloadRate : ratesRef.current.uploadRate;
       // Download: right→left above the line. Upload: left→right below.
       const goingLeft = kind === "down";
+      const band = compact ? height * 0.32 : height * 0.28;
+      const yOffset = compact
+        ? 3 + Math.random() * band
+        : 8 + Math.random() * band;
       particles.push({
         x: goingLeft ? width + 6 : -6,
-        y: midY + (above ? -1 : 1) * (compact ? 4 : 8 + Math.random() * band),
+        y: midY + (above ? -1 : 1) * yOffset,
         vx: (goingLeft ? -1 : 1) * particleSpeed(rate),
         kind,
-        size: (compact ? 1.6 : 2.5) + Math.random() * (compact ? 1.6 : 2.5),
+        // Mini dots stay small so they read as discrete pieces, not a solid streak.
+        size: compact ? (0.7 + Math.random() * 0.7) : (2.5 + Math.random() * 2.5),
       });
     }
 
@@ -194,6 +199,11 @@ function TransferGraphic ({ downloadRate, uploadRate, compact = false }) {
       const midY = height / 2;
       const downA = activity(ratesRef.current.downloadRate);
       const upA = activity(ratesRef.current.uploadRate);
+
+      // Mini: lower spawn with speed so particles don't pack into a solid line.
+      const spawnFactor = compact
+        ? fullSpawnFactor * (compactWidth / REFERENCE_WIDTH)
+        : fullSpawnFactor;
 
       spawnAccDown += downA * spawnFactor * dt;
       spawnAccUp += upA * spawnFactor * dt;
