@@ -242,7 +242,7 @@ function TransferGraphic ({ downloadRate, uploadRate, compact = false }) {
       <canvas
         ref={canvasRef}
         className="PeerStats-TransferCanvas PeerStats-TransferCanvas--compact"
-        aria-label="Client transfer rates"
+        aria-label="Peer transfer rates"
         title={`⬇️ ${formatBytesPerSecond(downloadRate)} · ⬆️ ${formatBytesPerSecond(uploadRate)}`}
       />
     );
@@ -259,7 +259,7 @@ function TransferGraphic ({ downloadRate, uploadRate, compact = false }) {
 
 /**
  * @param {object} props
- * @param {{ family: string, count: number, downloadRate: number, uploadRate: number, versions: { version: string, count: number }[] }[]} props.stats
+ * @param {{ family: string, count: number, versions: { version: string, count: number }[] }[]} props.stats
  */
 function ClientStatsSection ({ stats }) {
   if (!stats.length) {
@@ -272,7 +272,7 @@ function ClientStatsSection ({ stats }) {
   return (
     <div className="PeerStats-Clients">
       <h2>Clients</h2>
-      <p className="hint">Bar width is log-scaled by peer count; each bar is split horizontally by version. Mini transfer strips show that client family’s rates.</p>
+      <p className="hint">Bar width is log-scaled by peer count; each bar is split horizontally by version.</p>
       <ul className="PeerStats-ClientList">
         {stats.map((row, index) => {
           const widthPct = logMax > 0 ? (Math.log1p(row.count) / logMax) * 100 : 0;
@@ -283,34 +283,27 @@ function ClientStatsSection ({ stats }) {
                 <span className="PeerStats-ClientName">{row.family}</span>
                 <span className="hint">{row.count}</span>
               </div>
-              <div className="PeerStats-ClientMain">
-                <div className="PeerStats-ClientBarTrack">
-                  <div className="PeerStats-ClientBar" style={{ width: `${Math.max(widthPct, 4)}%` }}>
-                    {row.versions.map((ver, vIndex) => {
-                      const segPct = row.count > 0 ? (ver.count / row.count) * 100 : 0;
-                      const shade = 1 - (vIndex / Math.max(row.versions.length, 1)) * 0.35;
-                      return (
-                        <div
-                          key={`${row.family}-${ver.version}`}
-                          className="PeerStats-ClientSegment"
-                          style={{
-                            width: `${segPct}%`,
-                            background: color,
-                            filter: `brightness(${shade})`,
-                          }}
-                          title={`${row.family} ${ver.version}: ${ver.count}`}
-                        >
-                          {segPct >= 14 ? ver.version : ""}
-                        </div>
-                      );
-                    })}
-                  </div>
+              <div className="PeerStats-ClientBarTrack">
+                <div className="PeerStats-ClientBar" style={{ width: `${Math.max(widthPct, 4)}%` }}>
+                  {row.versions.map((ver, vIndex) => {
+                    const segPct = row.count > 0 ? (ver.count / row.count) * 100 : 0;
+                    const shade = 1 - (vIndex / Math.max(row.versions.length, 1)) * 0.35;
+                    return (
+                      <div
+                        key={`${row.family}-${ver.version}`}
+                        className="PeerStats-ClientSegment"
+                        style={{
+                          width: `${segPct}%`,
+                          background: color,
+                          filter: `brightness(${shade})`,
+                        }}
+                        title={`${row.family} ${ver.version}: ${ver.count}`}
+                      >
+                        {segPct >= 14 ? ver.version : ""}
+                      </div>
+                    );
+                  })}
                 </div>
-                <TransferGraphic
-                  downloadRate={row.downloadRate}
-                  uploadRate={row.uploadRate}
-                  compact
-                />
               </div>
             </li>
           );
@@ -333,6 +326,7 @@ function PeerTable ({ peers, showTorrentNames = false }) {
           <tr>
             <th>Address</th>
             <th>Client</th>
+            <th>Transfer</th>
             <th>Down</th>
             <th>Up</th>
             <th>Flags</th>
@@ -341,35 +335,49 @@ function PeerTable ({ peers, showTorrentNames = false }) {
           </tr>
         </thead>
         <tbody>
-          {peers.map(p => (
-            <tr key={`${p.address}:${p.port}`}>
-              <td>
-                <img
-                  src={`https://dbip.ijmacd.com/ip/${p.address}.png`}
-                  alt=""
-                  className="TorrentDetails-PeerFlag"
-                  onError={(e) => { e.currentTarget.style.display = "none"; }}
-                />
-                [{p.address}]:{p.port}
-              </td>
-              <td>{p.clientName || "—"}</td>
-              <td className={p.rateToClient > 0 ? "PeerStats-Rate PeerStats-Rate--down" : "PeerStats-Rate"}>
-                {p.rateToClient > 0 ? formatBytesPerSecond(p.rateToClient) : "—"}
-              </td>
-              <td className={p.rateToPeer > 0 ? "PeerStats-Rate PeerStats-Rate--up" : "PeerStats-Rate"}>
-                {p.rateToPeer > 0 ? formatBytesPerSecond(p.rateToPeer) : "—"}
-              </td>
-              <td>
-                <PeerFlagStr flagStr={p.flagStr} />
-              </td>
-              <td>{p.torrents.length} {_n(p.torrents.length, "torrent")}</td>
-              {showTorrentNames && (
-                <td className="PeerStats-TorrentNames">
-                  {p.torrents.map(t => t.name).join(", ")}
+          {peers.map(p => {
+            const hasTransfer = (p.rateToClient || 0) > 0 || (p.rateToPeer || 0) > 0;
+            return (
+              <tr key={`${p.address}:${p.port}`}>
+                <td>
+                  <img
+                    src={`https://dbip.ijmacd.com/ip/${p.address}.png`}
+                    alt=""
+                    className="TorrentDetails-PeerFlag"
+                    onError={(e) => { e.currentTarget.style.display = "none"; }}
+                  />
+                  [{p.address}]:{p.port}
                 </td>
-              )}
-            </tr>
-          ))}
+                <td>{p.clientName || "—"}</td>
+                <td className="PeerStats-TransferCell">
+                  {hasTransfer ? (
+                    <TransferGraphic
+                      downloadRate={p.rateToClient || 0}
+                      uploadRate={p.rateToPeer || 0}
+                      compact
+                    />
+                  ) : (
+                    <span className="hint">—</span>
+                  )}
+                </td>
+                <td className={p.rateToClient > 0 ? "PeerStats-Rate PeerStats-Rate--down" : "PeerStats-Rate"}>
+                  {p.rateToClient > 0 ? formatBytesPerSecond(p.rateToClient) : "—"}
+                </td>
+                <td className={p.rateToPeer > 0 ? "PeerStats-Rate PeerStats-Rate--up" : "PeerStats-Rate"}>
+                  {p.rateToPeer > 0 ? formatBytesPerSecond(p.rateToPeer) : "—"}
+                </td>
+                <td>
+                  <PeerFlagStr flagStr={p.flagStr} />
+                </td>
+                <td>{p.torrents.length} {_n(p.torrents.length, "torrent")}</td>
+                {showTorrentNames && (
+                  <td className="PeerStats-TorrentNames">
+                    {p.torrents.map(t => t.name).join(", ")}
+                  </td>
+                )}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
@@ -556,37 +564,25 @@ export function parseClientName (clientName) {
  * @param {any[]} peers
  */
 function buildClientStats (peers) {
-  /** @type {Map<string, { versions: Map<string, number>, downloadRate: number, uploadRate: number }>} */
+  /** @type {Map<string, Map<string, number>>} */
   const byFamily = new Map();
 
   for (const peer of peers) {
     const { family, version } = parseClientName(peer.clientName);
     if (!byFamily.has(family)) {
-      byFamily.set(family, {
-        versions: new Map(),
-        downloadRate: 0,
-        uploadRate: 0,
-      });
+      byFamily.set(family, new Map());
     }
-    const entry = byFamily.get(family);
-    entry.versions.set(version, (entry.versions.get(version) || 0) + 1);
-    entry.downloadRate += peer.rateToClient || 0;
-    entry.uploadRate += peer.rateToPeer || 0;
+    const versions = byFamily.get(family);
+    versions.set(version, (versions.get(version) || 0) + 1);
   }
 
   return [...byFamily.entries()]
-    .map(([family, entry]) => {
-      const versionRows = [...entry.versions.entries()]
+    .map(([family, versions]) => {
+      const versionRows = [...versions.entries()]
         .map(([version, count]) => ({ version, count }))
         .sort((a, b) => b.count - a.count || a.version.localeCompare(b.version));
       const count = versionRows.reduce((sum, row) => sum + row.count, 0);
-      return {
-        family,
-        count,
-        downloadRate: entry.downloadRate,
-        uploadRate: entry.uploadRate,
-        versions: versionRows,
-      };
+      return { family, count, versions: versionRows };
     })
     .sort((a, b) => b.count - a.count || a.family.localeCompare(b.family));
 }
