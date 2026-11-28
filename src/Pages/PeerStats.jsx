@@ -129,8 +129,9 @@ function TransferGraphic ({ downloadRate, uploadRate, compact = false }) {
     const cssHeight = compact ? 28 : 96;
     /** Compact cells must stay fixed so table layout cannot stretch them. */
     const compactWidth = 72;
-    /** Particles/sec at full activity — same for mini and full. */
-    const spawnFactor = 22;
+    /** Reference width for the full chart's original absolute px/s feel. */
+    const REFERENCE_WIDTH = 800;
+    const spawnFactor = 28;
 
     function resize () {
       const parent = canvas.parentElement;
@@ -159,15 +160,17 @@ function TransferGraphic ({ downloadRate, uploadRate, compact = false }) {
     }
 
     /**
-     * Speed in px/s scaled to canvas width so crossing time matches
-     * between the mini column and the full-width chart.
+     * Full chart keeps the original absolute px/s. Mini chart is slowed so
+     * pieces take about as long to cross as on a full chart of REFERENCE_WIDTH.
      * @param {number} rate
      */
     function particleSpeed (rate) {
       const a = activity(rate);
-      // ~1.4s to cross at low activity, ~0.5s at high activity
-      const widthsPerSec = 0.5 + a * 1.3 + Math.random() * 0.15;
-      return Math.max(width, 1) * widthsPerSec;
+      const absolutePxPerSec = 30 + a * 180 + Math.random() * 30;
+      if (!compact) {
+        return absolutePxPerSec;
+      }
+      return absolutePxPerSec * (width / REFERENCE_WIDTH);
     }
 
     function spawn (kind, midY) {
