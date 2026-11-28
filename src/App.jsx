@@ -36,6 +36,11 @@ function App() {
   const [ rssFeed, setRSSFeed ] = useState("https://");
   const [ sessionData, setSessionData ] = useState({});
   const [ selectedFilter, setSelectedFilter ] = useState("all");
+  const [ navOpen, setNavOpen ] = useState(false);
+
+  function closeNav () {
+    setNavOpen(false);
+  }
 
   useEffect(() => {
     const run = () => {
@@ -218,11 +223,33 @@ function App() {
         setSelectedFilter("");
       }
     }
+    closeNav();
   }
 
+  const navTitle = page === "torrents" && selectedTorrent !== NO_TORRENT
+    ? (getTorrent(selectedTorrent)?.name || "Torrent")
+    : page === "torrents"
+      ? (selectedFilter || "torrents")
+      : page;
+
   return (
-    <div className="App">
-      <div className='App-Sidebar'>
+    <div className={`App${navOpen ? " App--navOpen" : ""}`}>
+      <header className="App-MobileHeader">
+        <button
+          type="button"
+          className="App-MenuButton"
+          aria-label={navOpen ? "Close menu" : "Open menu"}
+          aria-expanded={navOpen}
+          onClick={() => setNavOpen(open => !open)}
+        >
+          <span className="App-MenuButton-Bar" />
+          <span className="App-MenuButton-Bar" />
+          <span className="App-MenuButton-Bar" />
+        </button>
+        <div className="App-MobileTitle" title={navTitle}>{navTitle}</div>
+      </header>
+      {navOpen && <button type="button" className="App-SidebarBackdrop" aria-label="Close menu" onClick={closeNav} />}
+      <div className={`App-Sidebar${navOpen ? " is-open" : ""}`}>
         <ul>
           {
             filters.map(f => <li key={f} className={page==="torrents"&&selectedTorrent===NO_TORRENT&&f===selectedFilter?"selected":""} onClick={()=>setSelected(null, f)}>{f}</li>)
@@ -234,7 +261,7 @@ function App() {
               return (
                 <li key={id} className={active?"selected":""}>
                   <div
-                    onClick={() => selectTorrent(id)}
+                    onClick={() => { selectTorrent(id); closeNav(); }}
                     className="TorrentTabButton"
                   >
                     {name}
@@ -244,19 +271,25 @@ function App() {
               );
             })
           }
-          <li onClick={() => setPage("peers")} className={page === "peers"?"selected":""}>Peers</li>
-          <li onClick={() => setPage("search")} className={page === "search"?"selected":""}>Search</li>
-          <li onClick={() => setPage("mappings")} className={page === "mappings"?"selected":""}>Mappings</li>
-          <li onClick={() => setPage("settings")} className={page === "settings" ? "selected" : ""}>Settings</li>
+          <li onClick={() => { setPage("peers"); closeNav(); }} className={page === "peers"?"selected":""}>Peers</li>
+          <li onClick={() => { setPage("search"); closeNav(); }} className={page === "search"?"selected":""}>Search</li>
+          <li onClick={() => { setPage("mappings"); closeNav(); }} className={page === "mappings"?"selected":""}>Mappings</li>
+          <li onClick={() => { setPage("settings"); closeNav(); }} className={page === "settings" ? "selected" : ""}>Settings</li>
           <li><button onClick={handleAddLink}>Add Magnet</button></li>
           <li><button onClick={handleAddRSS}>Load RSS</button></li>
         </ul>
       </div>
       <div className='App-Main'>
         <p className='App-StatusBar'>
-          ⬇️ {formatBytesPerSecond(totalDown)} (Avg: {formatBytesPerSecond(downloadAverage.current)}, Max: {formatBytesPerSecond(downloadMax)}){' '}
-          ⬆️ {formatBytesPerSecond(totalUp)} (Avg: {formatBytesPerSecond(uploadAverage.current)}, Max: {formatBytesPerSecond(uploadMax)}){' '}
-          <label style={{display:"inline-block"}}>Alt Speed: <input type="checkbox" checked={sessionData['alt-speed-enabled']||false} onChange={e => setAltSpeedEnabled(e.target.checked)} /></label>
+          <span className="App-StatusBar-Group">
+            <span>⬇️ {formatBytesPerSecond(totalDown)}</span>
+            <span className="App-StatusBar-Detail">Avg {formatBytesPerSecond(downloadAverage.current)} · Max {formatBytesPerSecond(downloadMax)}</span>
+          </span>
+          <span className="App-StatusBar-Group">
+            <span>⬆️ {formatBytesPerSecond(totalUp)}</span>
+            <span className="App-StatusBar-Detail">Avg {formatBytesPerSecond(uploadAverage.current)} · Max {formatBytesPerSecond(uploadMax)}</span>
+          </span>
+          <label className="App-StatusBar-Alt">Alt Speed <input type="checkbox" checked={sessionData['alt-speed-enabled']||false} onChange={e => setAltSpeedEnabled(e.target.checked)} /></label>
         </p>
         { page === "torrents" && selectedTorrent === NO_TORRENT && <Graph data={data} options={graphOptions} /> }
         {
