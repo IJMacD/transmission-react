@@ -133,6 +133,146 @@ tr:hover td {
     color: #3b82f6;
 }
 
+.TorrentCardGrid {
+  margin-top: 0.5rem;
+}
+
+.TorrentCardGrid-Toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.TorrentCardGrid-Filter {
+  flex: 1;
+  max-width: 28rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #d0d0d0;
+  border-radius: 6px;
+  font-size: 0.95rem;
+  background: #fff;
+}
+
+.TorrentCardGrid-Filter:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
+}
+
+.TorrentCardGrid-Count {
+  white-space: nowrap;
+}
+
+.TorrentCardGrid-Empty {
+  margin: 0.5rem 0 0;
+}
+
+.TorrentCardGrid-Scroll {
+  max-height: 55vh;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}
+
+.TorrentCardGrid-Grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 0.75rem;
+}
+
+.TorrentCard {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  padding: 0;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  font: inherit;
+  color: inherit;
+}
+
+.TorrentCard:hover {
+  border-color: #93c5fd;
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.12);
+}
+
+.TorrentCard-Media {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  background: #eef2f7;
+  overflow: hidden;
+}
+
+.TorrentCard-Image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.TorrentCard-Placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: linear-gradient(160deg, #e8eef5 0%, #d5dee8 100%);
+  color: #4b5563;
+  padding: 0.75rem;
+}
+
+.TorrentCard-Mime {
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  font-weight: 600;
+  opacity: 0.7;
+}
+
+.TorrentCard-Initials {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.TorrentCard-Start {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 4px;
+  padding: 0.15rem 0.3rem;
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.TorrentCard-Body {
+  padding: 0.55rem 0.65rem 0.7rem;
+  min-width: 0;
+}
+
+.TorrentCard-Title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.TorrentCard-Meta {
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+}
+
 dd > .TreeItem {
   padding: 0.25rem 0;
   margin: 0;
