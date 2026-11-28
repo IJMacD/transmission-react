@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useEffect, useState } from "react";
+import { formatBytesPerSecond } from "../util";
 
 /** @type {Record<string, string>} */
 const PEER_FLAG_MEANINGS = {
@@ -21,18 +22,42 @@ const PEER_FLAG_MEANINGS = {
   X: "Peer was included in peer lists obtained through Peer Exchange (PEX)",
 };
 
+const CLIENT_BAR_COLORS = [
+  "#3b82f6", "#22c55e", "#f59e0b", "#a855f7", "#ef4444",
+  "#06b6d4", "#84cc16", "#f97316", "#6366f1", "#14b8a6",
+];
+
 export function PeerStats ({ torrents }) {
     const peers = useMemo(() => getPeers(torrents), [torrents]);
     const [showLegend, setShowLegend] = useState(false);
 
-    const ipv4Peers = peers.filter(p => isIPv4(p.address));
-    const ipv6Peers = peers.filter(p => isIPv6(p.address));
+    const ipv4Peers = useMemo(
+      () => peers.filter(p => isIPv4(p.address)).sort((a, b) => parseIPv4(a.address) - parseIPv4(b.address)),
+      [peers]
+    );
+    const ipv6Peers = useMemo(
+      () => peers.filter(p => isIPv6(p.address)),
+      [peers]
+    );
 
-    ipv4Peers.sort((a,b) => parseIPv4(a.address) - parseIPv4(b.address));
+    const totalDown = useMemo(
+      () => peers.reduce((sum, p) => sum + (p.rateToClient || 0), 0),
+      [peers]
+    );
+    const totalUp = useMemo(
+      () => peers.reduce((sum, p) => sum + (p.rateToPeer || 0), 0),
+      [peers]
+    );
+
+    const clientStats = useMemo(() => buildClientStats(peers), [peers]);
 
     return (
         <div className="PeerStats">
             <p>Ratio: {ipv6Peers.length} IPv6 / {ipv4Peers.length} IPv4</p>
+
+            <TransferGraphic downloadRate={totalDown} uploadRate={totalUp} />
+
+            <ClientStatsSection stats={clientStats} />
 
             <div className="PeerStats-LegendToggle">
               <button type="button" onClick={() => setShowLegend(open => !open)}>
@@ -64,9 +89,211 @@ export function PeerStats ({ torrents }) {
               </>
             )}
 
+            <h2>IPv4 map</h2>
             <IPv4Map peers={ipv4Peers} />
         </div>
     );
+}
+
+/**
+ * @param {object} props
+ * @param {number} props.downloadRate
+ * @param {number} props.uploadRate
+ */
+function TransferGraphic ({ downloadRate, uploadRate }) {
+  const canvasRef = useRef(/** @type {HTMLCanvasElement?} */(null));
+  const ratesRef = useRef({ downloadRate, uploadRate });
+  ratesRef.current = { downloadRate, uploadRate };
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) {
+      return;
+    }
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      return;
+    }
+
+    /** @type {{ x: number, y: number, vx: number, kind: "down"|"up", size: number }[]} */
+    let particles = [];
+    let spawnAccDown = 0;
+    let spawnAccUp = 0;
+    let raf = 0;
+    let last = performance.now();
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+
+    function resize () {
+      const parent = canvas.parentElement;
+      const cssWidth = Math.max(280, parent?.clientWidth || canvas.clientWidth || 600);
+      const cssHeight = 96;
+      dpr = window.devicePixelRatio || 1;
+      width = cssWidth;
+      height = cssHeight;
+      canvas.width = Math.floor(cssWidth * dpr);
+      canvas.height = Math.floor(cssHeight * dpr);
+      canvas.style.width = `${cssWidth}px`;
+      canvas.style.height = `${cssHeight}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    /**
+     * Log-scaled activity in ~[0, 1] for rates from ~0 to ~50 MB/s.
+     * @param {number} rate
+     */
+    function activity (rate) {
+      if (!(rate > 0)) {
+        return 0;
+      }
+      return Math.min(1, Math.log1p(rate / 1024) / Math.log1p((50 * 1024 * 1024) / 1024));
+    }
+
+    function spawn (kind, midY) {
+      const above = kind === "down";
+      const band = height * 0.28;
+      particles.push({
+        x: kind === "down" ? -6 : width + 6,
+        y: midY + (above ? -1 : 1) * (8 + Math.random() * band),
+        vx: (kind === "down" ? 1 : -1) * (40 + activity(
+          kind === "down" ? ratesRef.current.downloadRate : ratesRef.current.uploadRate
+        ) * 180 + Math.random() * 40),
+        kind,
+        size: 2.5 + Math.random() * 2.5,
+      });
+    }
+
+    function frame (now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const midY = height / 2;
+      const downA = activity(ratesRef.current.downloadRate);
+      const upA = activity(ratesRef.current.uploadRate);
+
+      // Spawn rate scales with log activity (pieces/sec).
+      spawnAccDown += downA * 28 * dt;
+      spawnAccUp += upA * 28 * dt;
+      while (spawnAccDown >= 1) {
+        spawnAccDown -= 1;
+        spawn("down", midY);
+      }
+      while (spawnAccUp >= 1) {
+        spawnAccUp -= 1;
+        spawn("up", midY);
+      }
+
+      ctx.clearRect(0, 0, width, height);
+
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, midY);
+      ctx.lineTo(width, midY);
+      ctx.stroke();
+
+      ctx.fillStyle = "#64748b";
+      ctx.font = "11px system-ui, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(`⬇️ ${formatBytesPerSecond(ratesRef.current.downloadRate)}`, 8, 14);
+      ctx.textAlign = "right";
+      ctx.fillText(`⬆️ ${formatBytesPerSecond(ratesRef.current.uploadRate)}`, width - 8, height - 6);
+
+      particles = particles.filter(p => {
+        p.x += p.vx * dt;
+        if (p.kind === "down" && p.x > width + 10) {
+          return false;
+        }
+        if (p.kind === "up" && p.x < -10) {
+          return false;
+        }
+        ctx.beginPath();
+        ctx.fillStyle = p.kind === "down" ? "#22c55e" : "#ef4444";
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        return true;
+      });
+
+      raf = requestAnimationFrame(frame);
+    }
+
+    resize();
+    const ro = new ResizeObserver(resize);
+    if (canvas.parentElement) {
+      ro.observe(canvas.parentElement);
+    }
+    raf = requestAnimationFrame(frame);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, []);
+
+  return (
+    <div className="PeerStats-Transfer">
+      <h2>Transfer</h2>
+      <canvas ref={canvasRef} className="PeerStats-TransferCanvas" aria-label="Peer transfer rates animation" />
+      <p className="hint">Green pieces move left→right above the line (download). Red pieces move right→left below (upload). Density and speed scale with log(rate).</p>
+    </div>
+  );
+}
+
+/**
+ * @param {object} props
+ * @param {{ family: string, count: number, versions: { version: string, count: number }[] }[]} props.stats
+ */
+function ClientStatsSection ({ stats }) {
+  if (!stats.length) {
+    return null;
+  }
+
+  const maxCount = Math.max(...stats.map(s => s.count));
+  const logMax = Math.log1p(maxCount);
+
+  return (
+    <div className="PeerStats-Clients">
+      <h2>Clients</h2>
+      <p className="hint">Bar width is log-scaled by peer count; each bar is split horizontally by version.</p>
+      <ul className="PeerStats-ClientList">
+        {stats.map((row, index) => {
+          const widthPct = logMax > 0 ? (Math.log1p(row.count) / logMax) * 100 : 0;
+          const color = CLIENT_BAR_COLORS[index % CLIENT_BAR_COLORS.length];
+          return (
+            <li key={row.family} className="PeerStats-ClientRow">
+              <div className="PeerStats-ClientLabel">
+                <span className="PeerStats-ClientName">{row.family}</span>
+                <span className="hint">{row.count}</span>
+              </div>
+              <div className="PeerStats-ClientBarTrack">
+                <div className="PeerStats-ClientBar" style={{ width: `${Math.max(widthPct, 4)}%` }}>
+                  {row.versions.map((ver, vIndex) => {
+                    const segPct = row.count > 0 ? (ver.count / row.count) * 100 : 0;
+                    const shade = 1 - (vIndex / Math.max(row.versions.length, 1)) * 0.35;
+                    return (
+                      <div
+                        key={`${row.family}-${ver.version}`}
+                        className="PeerStats-ClientSegment"
+                        style={{
+                          width: `${segPct}%`,
+                          background: color,
+                          filter: `brightness(${shade})`,
+                        }}
+                        title={`${row.family} ${ver.version}: ${ver.count}`}
+                      >
+                        {segPct >= 14 ? ver.version : ""}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
 }
 
 /**
@@ -82,6 +309,8 @@ function PeerTable ({ peers, showTorrentNames = false }) {
           <tr>
             <th>Address</th>
             <th>Client</th>
+            <th>Down</th>
+            <th>Up</th>
             <th>Flags</th>
             <th>Torrents</th>
             {showTorrentNames && <th>Names</th>}
@@ -100,6 +329,12 @@ function PeerTable ({ peers, showTorrentNames = false }) {
                 [{p.address}]:{p.port}
               </td>
               <td>{p.clientName || "—"}</td>
+              <td className={p.rateToClient > 0 ? "PeerStats-Rate PeerStats-Rate--down" : "PeerStats-Rate"}>
+                {p.rateToClient > 0 ? formatBytesPerSecond(p.rateToClient) : "—"}
+              </td>
+              <td className={p.rateToPeer > 0 ? "PeerStats-Rate PeerStats-Rate--up" : "PeerStats-Rate"}>
+                {p.rateToPeer > 0 ? formatBytesPerSecond(p.rateToPeer) : "—"}
+              </td>
               <td>
                 <PeerFlagStr flagStr={p.flagStr} />
               </td>
@@ -153,61 +388,80 @@ function describeFlagStr (flagStr) {
 function IPv4Map ({ peers }) {
     /** @type {import("react").MutableRefObject<HTMLCanvasElement?>} */
     const ref = useRef(null);
-
-    const width = 1024;
-    const height = 1024;
+    const wrapRef = useRef(/** @type {HTMLDivElement?} */(null));
+    const [size, setSize] = useState(320);
 
     useEffect(() => {
-        if (ref.current) {
+      const el = wrapRef.current;
+      if (!el) {
+        return;
+      }
+      const update = () => {
+        const next = Math.max(200, Math.floor(el.clientWidth));
+        setSize(next);
+      };
+      update();
+      const ro = new ResizeObserver(update);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }, []);
 
-            const pixelWidth = width * devicePixelRatio;
-            const pixelHeight = height * devicePixelRatio;
-
-            const ctx = ref.current.getContext("2d");
-
-            if (!ctx) {
-                return;
-            }
-
-            ctx.globalAlpha = 0.5;
-
-            ref.current.width = pixelWidth;
-            ref.current.height = pixelHeight;
-
-            for (const peer of peers) {
-                const octets = peer.address.split(".").map(s => parseInt(s, 10));
-
-                let [x, y, w, h] = ipv4Block2Area(octets.slice(0,1), pixelWidth, pixelHeight);
-
-                ctx.fillStyle = "#CFC";
-                ctx.fillRect(x, y, w, h);
-
-                [x, y, w, h] = ipv4Block2Area(octets.slice(0,2), pixelWidth, pixelHeight);
-
-                ctx.fillStyle = "#8C8";
-                ctx.fillRect(x, y, w, h);
-            }
-
-            markReserved(ctx, [0], pixelWidth, pixelHeight);
-            markReserved(ctx, [10], pixelWidth, pixelHeight);
-            for (let i = 64; i < 128; i++) {
-                markReserved(ctx, [100,i], pixelWidth, pixelHeight);
-            }
-            markReserved(ctx, [127], pixelWidth, pixelHeight);
-            markReserved(ctx, [169,254], pixelWidth, pixelHeight);
-            for (let i = 16; i < 32; i++) {
-                markReserved(ctx, [172,i], pixelWidth, pixelHeight);
-            }
-            markReserved(ctx, [192,168], pixelWidth, pixelHeight);
-            markReserved(ctx, [198,18], pixelWidth, pixelHeight);
-            markReserved(ctx, [198,19], pixelWidth, pixelHeight);
-            for (let i = 224; i < 256; i++) {
-                markReserved(ctx, [i], pixelWidth, pixelHeight);
-            }
+    useEffect(() => {
+        if (!ref.current) {
+          return;
         }
-    }, [peers, width, height]);
 
-    return <canvas ref={ref} className="PeerStats-Map" style={{width, height, maxWidth: "100%"}}/>;
+        const pixelWidth = size * devicePixelRatio;
+        const pixelHeight = size * devicePixelRatio;
+
+        const ctx = ref.current.getContext("2d");
+
+        if (!ctx) {
+            return;
+        }
+
+        ref.current.width = pixelWidth;
+        ref.current.height = pixelHeight;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalAlpha = 0.5;
+
+        for (const peer of peers) {
+            const octets = peer.address.split(".").map(s => parseInt(s, 10));
+
+            let [x, y, w, h] = ipv4Block2Area(octets.slice(0,1), pixelWidth, pixelHeight);
+
+            ctx.fillStyle = "#CFC";
+            ctx.fillRect(x, y, w, h);
+
+            [x, y, w, h] = ipv4Block2Area(octets.slice(0,2), pixelWidth, pixelHeight);
+
+            ctx.fillStyle = "#8C8";
+            ctx.fillRect(x, y, w, h);
+        }
+
+        markReserved(ctx, [0], pixelWidth, pixelHeight);
+        markReserved(ctx, [10], pixelWidth, pixelHeight);
+        for (let i = 64; i < 128; i++) {
+            markReserved(ctx, [100,i], pixelWidth, pixelHeight);
+        }
+        markReserved(ctx, [127], pixelWidth, pixelHeight);
+        markReserved(ctx, [169,254], pixelWidth, pixelHeight);
+        for (let i = 16; i < 32; i++) {
+            markReserved(ctx, [172,i], pixelWidth, pixelHeight);
+        }
+        markReserved(ctx, [192,168], pixelWidth, pixelHeight);
+        markReserved(ctx, [198,18], pixelWidth, pixelHeight);
+        markReserved(ctx, [198,19], pixelWidth, pixelHeight);
+        for (let i = 224; i < 256; i++) {
+            markReserved(ctx, [i], pixelWidth, pixelHeight);
+        }
+    }, [peers, size]);
+
+    return (
+      <div ref={wrapRef} className="PeerStats-MapWrap">
+        <canvas ref={ref} className="PeerStats-Map" style={{ width: size, height: size, maxWidth: "100%" }} />
+      </div>
+    );
 }
 
 /**
@@ -259,6 +513,48 @@ function ipv4Block2Area (octets, width, height) {
     return [x, y, dX, dY];
 }
 
+/**
+ * @param {string} [clientName]
+ * @returns {{ family: string, version: string }}
+ */
+export function parseClientName (clientName) {
+  const raw = (clientName || "").trim() || "Unknown";
+  const match = raw.match(/^(.*?)[/ ]+v?(\d+(?:\.\d+)*)\s*(.*)$/i);
+  if (match) {
+    const family = match[1].trim() || "Unknown";
+    const version = `${match[2]}${match[3] ? match[3] : ""}`.trim();
+    return { family, version: version || "—" };
+  }
+  return { family: raw, version: "—" };
+}
+
+/**
+ * @param {any[]} peers
+ */
+function buildClientStats (peers) {
+  /** @type {Map<string, Map<string, number>>} */
+  const byFamily = new Map();
+
+  for (const peer of peers) {
+    const { family, version } = parseClientName(peer.clientName);
+    if (!byFamily.has(family)) {
+      byFamily.set(family, new Map());
+    }
+    const versions = byFamily.get(family);
+    versions.set(version, (versions.get(version) || 0) + 1);
+  }
+
+  return [...byFamily.entries()]
+    .map(([family, versions]) => {
+      const versionRows = [...versions.entries()]
+        .map(([version, count]) => ({ version, count }))
+        .sort((a, b) => b.count - a.count || a.version.localeCompare(b.version));
+      const count = versionRows.reduce((sum, row) => sum + row.count, 0);
+      return { family, count, versions: versionRows };
+    })
+    .sort((a, b) => b.count - a.count || a.family.localeCompare(b.family));
+}
+
 function getPeers(torrents) {
     const map = new Map();
 
@@ -269,9 +565,13 @@ function getPeers(torrents) {
             if (map.has(key)) {
                 const p = map.get(key);
                 p.torrents.push(torrent);
+                p.rateToClient = (p.rateToClient || 0) + (peer.rateToClient || 0);
+                p.rateToPeer = (p.rateToPeer || 0) + (peer.rateToPeer || 0);
             } else {
                 map.set(key, {
                   ...peer,
+                  rateToClient: peer.rateToClient || 0,
+                  rateToPeer: peer.rateToPeer || 0,
                   torrents: [torrent],
                 });
             }
