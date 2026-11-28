@@ -6,7 +6,7 @@ import { Graph } from './Components/Graph';
 import { TorrentTable } from './Components/TorrentTable';
 import { TorrentDetails } from './Pages/TorrentDetails';
 import { TorrentList } from './Components/TorrentList';
-import { TorrentTreeList } from './Components/TorrentTreeList';
+import { TorrentCardGrid } from './Components/TorrentCardGrid';
 import { PeerStats } from './Pages/PeerStats';
 import { useSavedState } from './hooks/useSavedState';
 import SearchPage from './Pages/SearchPage';
@@ -81,7 +81,8 @@ function App() {
     }
   }, [openTorrentTabs]);
 
-  function selectTorrent (id) {
+  function selectTorrent (id, { pushHistory = true } = {}) {
+    setPage("torrents");
     setSelectedTorrent(id);
     setOpenTorrentTabs(openTorrentTabs => {
       if (!openTorrentTabs.includes(id)) {
@@ -89,12 +90,39 @@ function App() {
       }
       return openTorrentTabs;
     });
+    if (pushHistory) {
+      const currentId = history.state?.torrentId;
+      if (currentId !== id) {
+        history.pushState({ torrentId: id }, "");
+      }
+    }
   }
 
   function closeTorrent (id) {
+    const isActive = selectedTorrent === id;
     setSelectedTorrent(selectedID => selectedID === id ? NO_TORRENT : selectedID);
     setOpenTorrentTabs(openTorrentTabs => openTorrentTabs.filter(t => t !== id));
+    if (isActive && history.state?.torrentId === id) {
+      history.back();
+    } else if (history.state?.torrentId === id) {
+      history.replaceState({}, "");
+    }
   }
+
+  useEffect(() => {
+    function onPopState (event) {
+      const torrentId = event.state?.torrentId;
+      if (typeof torrentId === "number") {
+        selectTorrent(torrentId, { pushHistory: false });
+      } else {
+        setPage("torrents");
+        setSelectedTorrent(NO_TORRENT);
+      }
+    }
+
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   function handleAddLink () {
     const link = prompt("Enter magnet link:", "magnet://");
@@ -206,7 +234,7 @@ function App() {
               return (
                 <li key={id} className={active?"selected":""}>
                   <div
-                    onClick={() => { setPage("torrents"); setSelected(null, null, id); }}
+                    onClick={() => selectTorrent(id)}
                     className="TorrentTabButton"
                   >
                     {name}
@@ -288,7 +316,13 @@ function App() {
             { visibleFinishedTorrents.length > 0 &&
               <>
                 <h2>Finished ({visibleFinishedTorrents.length})</h2>
-                <TorrentTreeList torrents={sortBy(visibleFinishedTorrents, "name")} onTorrentClick={selectTorrent} onStartClick={id => tmRef.current.startTorrent(id)} />
+                <TorrentCardGrid
+                  torrents={sortBy(visibleFinishedTorrents, "name")}
+                  pathMappings={pathMappings}
+                  transmission={tmRef.current}
+                  onTorrentClick={selectTorrent}
+                  onStartClick={id => tmRef.current.startTorrent(id)}
+                />
               </>
             }
           </div>

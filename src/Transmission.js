@@ -309,6 +309,25 @@ export default class Transmission {
         return res.arguments.torrents;
     }
 
+    /**
+     * Slim fetch for cover resolution — id, downloadDir, and files only.
+     * @param {number[]} ids
+     */
+    async getTorrentFiles (ids) {
+        if (!ids?.length) {
+            return [];
+        }
+        const res = await this.rpc({
+            method: "torrent-get",
+            arguments: {
+                ids,
+                fields: ["id", "downloadDir", "files"],
+            }
+        });
+
+        return res.arguments.torrents;
+    }
+
     async getSession () {
         const res = await this.rpc({
             method: "session-get",
