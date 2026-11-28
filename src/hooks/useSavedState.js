@@ -30,7 +30,7 @@ export function useSavedState (key, initialValue) {
         } else {
             setState(newValue);
 
-            localStorage.setItem(key, newValue);
+            localStorage.setItem(key, JSON.stringify(newValue));
         }
     }, [key, setState]);
 

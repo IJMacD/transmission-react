@@ -1,8 +1,29 @@
-import React from "react";
-import { useRef, useEffect } from "react";
+import React, { useMemo, useRef, useEffect, useState } from "react";
+
+/** @type {Record<string, string>} */
+const PEER_FLAG_MEANINGS = {
+  "?": "Your client unchoked the peer but the peer is not interested",
+  D: "Currently downloading from the peer (interested and not choked)",
+  d: "Your client wants to download, but peer doesn't want to send (interested and choked)",
+  E: "Peer is using Protocol Encryption (all traffic)",
+  e: "Peer is using Protocol Encryption (handshake)",
+  F: "Peer was involved in a hashfailed piece",
+  H: "Peer was obtained through DHT",
+  h: "Peer connection established via UDP hole-punching",
+  I: "Peer established an incoming connection",
+  K: "Peer unchoked your client, but your client is not interested",
+  L: "Peer has been or discovered via Local Peer Discovery",
+  O: "Optimistic unchoke",
+  P: "Peer is communicating and transporting data over uTP",
+  S: "Peer is snubbed",
+  U: "Currently uploading to the peer (interested and not choked)",
+  u: "The peer wants your client to upload, but your client doesn't want to (interested and choked)",
+  X: "Peer was included in peer lists obtained through Peer Exchange (PEX)",
+};
 
 export function PeerStats ({ torrents }) {
-    const peers = getPeers(torrents);
+    const peers = useMemo(() => getPeers(torrents), [torrents]);
+    const [showLegend, setShowLegend] = useState(false);
 
     const ipv4Peers = peers.filter(p => isIPv4(p.address));
     const ipv6Peers = peers.filter(p => isIPv6(p.address));
@@ -10,21 +31,123 @@ export function PeerStats ({ torrents }) {
     ipv4Peers.sort((a,b) => parseIPv4(a.address) - parseIPv4(b.address));
 
     return (
-        <div>
+        <div className="PeerStats">
             <p>Ratio: {ipv6Peers.length} IPv6 / {ipv4Peers.length} IPv4</p>
-            <ul>
-                {
-                    ipv6Peers.map(p => <li key={p.address}>[{p.address}]:{p.port} - {p.torrents.length} { _n(p.torrents.length, "torrent") }</li>)
-                }
-            </ul>
-            <ul>
-                {
-                    ipv4Peers.map(p => <li key={p.address}>[{p.address}]:{p.port} - {p.torrents.length} { _n(p.torrents.length, "torrent") } ({p.torrents.map(t => t.name).join(", ")})</li>)
-                }
-            </ul>
+
+            <div className="PeerStats-LegendToggle">
+              <button type="button" onClick={() => setShowLegend(open => !open)}>
+                {showLegend ? "Hide flag legend" : "Show flag legend"}
+              </button>
+            </div>
+            {showLegend && (
+              <dl className="PeerStats-FlagLegend">
+                {Object.entries(PEER_FLAG_MEANINGS).map(([flag, meaning]) => (
+                  <div key={flag} className="PeerStats-FlagLegend-Row">
+                    <dt><code>{flag}</code></dt>
+                    <dd>{meaning}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+
+            {ipv6Peers.length > 0 && (
+              <>
+                <h2>IPv6 ({ipv6Peers.length})</h2>
+                <PeerTable peers={ipv6Peers} />
+              </>
+            )}
+
+            {ipv4Peers.length > 0 && (
+              <>
+                <h2>IPv4 ({ipv4Peers.length})</h2>
+                <PeerTable peers={ipv4Peers} showTorrentNames />
+              </>
+            )}
+
             <IPv4Map peers={ipv4Peers} />
         </div>
     );
+}
+
+/**
+ * @param {object} props
+ * @param {any[]} props.peers
+ * @param {boolean} [props.showTorrentNames]
+ */
+function PeerTable ({ peers, showTorrentNames = false }) {
+  return (
+    <div className="PeerStats-TableWrap">
+      <table className="PeerStats-Table">
+        <thead>
+          <tr>
+            <th>Address</th>
+            <th>Client</th>
+            <th>Flags</th>
+            <th>Torrents</th>
+            {showTorrentNames && <th>Names</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {peers.map(p => (
+            <tr key={`${p.address}:${p.port}`}>
+              <td>
+                <img
+                  src={`https://dbip.ijmacd.com/ip/${p.address}.png`}
+                  alt=""
+                  className="TorrentDetails-PeerFlag"
+                  onError={(e) => { e.currentTarget.style.display = "none"; }}
+                />
+                [{p.address}]:{p.port}
+              </td>
+              <td>{p.clientName || "—"}</td>
+              <td>
+                <PeerFlagStr flagStr={p.flagStr} />
+              </td>
+              <td>{p.torrents.length} {_n(p.torrents.length, "torrent")}</td>
+              {showTorrentNames && (
+                <td className="PeerStats-TorrentNames">
+                  {p.torrents.map(t => t.name).join(", ")}
+                </td>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/**
+ * @param {object} props
+ * @param {string} [props.flagStr]
+ */
+function PeerFlagStr ({ flagStr }) {
+  if (!flagStr) {
+    return <span className="hint">—</span>;
+  }
+
+  return (
+    <span className="PeerStats-Flags" title={describeFlagStr(flagStr)}>
+      {[...flagStr].map((flag, index) => (
+        <abbr
+          key={`${flag}-${index}`}
+          className="PeerStats-Flag"
+          title={PEER_FLAG_MEANINGS[flag] || `Unknown flag: ${flag}`}
+        >
+          {flag}
+        </abbr>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * @param {string} flagStr
+ */
+function describeFlagStr (flagStr) {
+  return [...flagStr]
+    .map(flag => `${flag}: ${PEER_FLAG_MEANINGS[flag] || "Unknown"}`)
+    .join("\n");
 }
 
 function IPv4Map ({ peers }) {
@@ -84,7 +207,7 @@ function IPv4Map ({ peers }) {
         }
     }, [peers, width, height]);
 
-    return <canvas ref={ref} style={{width, height}}/>;
+    return <canvas ref={ref} className="PeerStats-Map" style={{width, height, maxWidth: "100%"}}/>;
 }
 
 /**
@@ -147,8 +270,10 @@ function getPeers(torrents) {
                 const p = map.get(key);
                 p.torrents.push(torrent);
             } else {
-                peer.torrents = [torrent];
-                map.set(key, peer);
+                map.set(key, {
+                  ...peer,
+                  torrents: [torrent],
+                });
             }
         }
     }

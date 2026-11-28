@@ -11,20 +11,20 @@ body {
   background-color: #f8f9fa;
   color: #1a1a1a;
 }
-@media (min-width: 768px) {
-  .App {
-    display: flex;
-    min-height: 100vh;
-  }
+.App {
+  min-height: 100vh;
+}
 
-  .App-Sidebar {
-    flex: 0 0 280px;
-      border-right: 1px solid #e0e0e0;
-      background: white;
-      box-shadow: 2px 0 8px rgba(0, 0, 0, 0.04);
-      max-width: 280px;
-      overflow-y: auto;
-  }
+.App-MobileHeader {
+  display: none;
+}
+
+.App-SidebarBackdrop {
+  display: none;
+}
+
+.App-Sidebar {
+  background: white;
 }
 
 .App-Sidebar ul {
@@ -77,6 +77,195 @@ body {
     z-index: 1000;
     border-top: 1px solid #e0e0e0;
     box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.06);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  font-size: 0.95rem;
+}
+
+.App-StatusBar-Group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.65rem;
+}
+
+.App-StatusBar-Detail {
+  color: #6b7280;
+  font-size: 0.85em;
+}
+
+.App-StatusBar-Alt {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: auto;
+}
+
+@media (min-width: 768px) {
+  .App {
+    display: flex;
+  }
+
+  .App-Sidebar {
+    flex: 0 0 280px;
+    border-right: 1px solid #e0e0e0;
+    box-shadow: 2px 0 8px rgba(0, 0, 0, 0.04);
+    max-width: 280px;
+    overflow-y: auto;
+    position: sticky;
+    top: 0;
+    align-self: flex-start;
+    height: 100vh;
+  }
+}
+
+@media (max-width: 767px) {
+  .App-MobileHeader {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    position: sticky;
+    top: 0;
+    z-index: 1100;
+    padding: 0.65rem 0.85rem;
+    background: #fff;
+    border-bottom: 1px solid #e5e7eb;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+  }
+
+  .App-MenuButton {
+    display: inline-flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0.55rem;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    background: #fff;
+    cursor: pointer;
+  }
+
+  .App-MenuButton-Bar {
+    display: block;
+    height: 2px;
+    width: 100%;
+    background: #1f2937;
+    border-radius: 1px;
+  }
+
+  .App-MobileTitle {
+    flex: 1;
+    min-width: 0;
+    font-weight: 600;
+    font-size: 1rem;
+    text-transform: capitalize;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .App-SidebarBackdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    background: rgba(15, 23, 42, 0.4);
+  }
+
+  .App-Sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(86vw, 300px);
+    z-index: 1300;
+    overflow-y: auto;
+    box-shadow: 8px 0 24px rgba(0, 0, 0, 0.12);
+    transform: translateX(-105%);
+    transition: transform 0.2s ease;
+  }
+
+  .App-Sidebar.is-open {
+    transform: translateX(0);
+  }
+
+  .App-Main {
+    padding: 1rem 0.85rem 5.5rem;
+    margin-bottom: 0;
+    max-width: none;
+  }
+
+  .App-StatusBar {
+    padding: 0.55rem 0.75rem;
+    font-size: 0.8rem;
+    gap: 0.35rem 0.75rem;
+  }
+
+  .App-StatusBar-Detail {
+    display: none;
+  }
+
+  .App-StatusBar-Alt {
+    margin-left: 0;
+  }
+
+  .App-Main h1 {
+    font-size: 1.35rem;
+    margin: 0.5rem 0 0.75rem;
+  }
+
+  .App-Main h2 {
+    font-size: 1.1rem;
+    margin: 1rem 0 0.5rem;
+  }
+
+  .TorrentTable,
+  .SearchPage table,
+  .TorrentDetails-TrackerTable {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .TorrentTable table,
+  .SearchPage table {
+    min-width: 36rem;
+  }
+
+  th, td {
+    padding: 0.55rem 0.65rem;
+    font-size: 0.85rem;
+  }
+
+  .TorrentCardGrid-Grid {
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 0.55rem;
+  }
+
+  .TorrentCardGrid-Scroll {
+    max-height: 60vh;
+  }
+
+  .TorrentTable-Filter,
+  .TorrentCardGrid-Filter {
+    max-width: none;
+  }
+
+  .SearchForm {
+    flex-direction: column;
+  }
+
+  .SearchBox,
+  .SearchButton {
+    width: 100%;
+  }
 }
 
 canvas {
@@ -354,6 +543,91 @@ dd > .TreeItem {
   display: flex;
   gap: 0.5rem;
     margin-bottom: 1.5rem;
+}
+
+.SearchPage-Status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.SearchPage-Status p {
+  margin: 0;
+  flex: 1;
+}
+
+.SearchPage-Unavailable {
+  color: #b45309;
+}
+
+.SearchPage-Error {
+  color: #b91c1c;
+}
+
+.SearchPage-Added {
+  color: #15803d;
+}
+
+.SearchPage-SettingsToggle {
+  flex-shrink: 0;
+}
+
+.SearchPage-Settings {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+  padding: 1rem;
+  background: #fff;
+  border: 1px solid #e7edf5;
+  border-radius: 12px;
+}
+
+.TorrentEntry--compact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.75rem;
+}
+
+.TorrentEntry-Name {
+  font-weight: 500;
+}
+
+.TorrentTable {
+  margin-top: 0.5rem;
+}
+
+.TorrentTable-Toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.TorrentTable-Filter {
+  flex: 1;
+  max-width: 28rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #d0d0d0;
+  border-radius: 6px;
+  font-size: 0.95rem;
+  background: #fff;
+}
+
+.TorrentTable-Filter:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
+}
+
+.TorrentTable-Count {
+  white-space: nowrap;
+}
+
+.TorrentTable-Empty {
+  margin: 0.5rem 0 0;
 }
 
 .SearchBox {
@@ -952,6 +1226,75 @@ dd > .TreeItem {
   color: #5b6f88;
   padding: 1.25rem 1rem;
 }
+.PeerStats ul {
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  padding-left: 1.1rem;
+}
+
+.PeerStats-LegendToggle {
+  margin: 0.5rem 0 0.75rem;
+}
+
+.PeerStats-FlagLegend {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  background: #fff;
+  border: 1px solid #e7edf5;
+  border-radius: 10px;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.PeerStats-FlagLegend-Row {
+  display: grid;
+  grid-template-columns: 2rem 1fr;
+  gap: 0.75rem;
+  align-items: baseline;
+}
+
+.PeerStats-FlagLegend dt {
+  margin: 0;
+  font-weight: 700;
+}
+
+.PeerStats-FlagLegend dd {
+  margin: 0;
+  color: #4b5563;
+  font-size: 0.9rem;
+}
+
+.PeerStats-TableWrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin-bottom: 1.25rem;
+}
+
+.PeerStats-Table {
+  min-width: 40rem;
+}
+
+.PeerStats-Flags {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: 0.04em;
+}
+
+.PeerStats-Flag {
+  text-decoration: none;
+  cursor: help;
+}
+
+.PeerStats-TorrentNames {
+  word-break: break-word;
+  max-width: 28rem;
+}
+
+.PeerStats-Map {
+  display: block;
+  height: auto;
+  margin: 1rem 0 2rem;
+}
+
 @media (max-width: 900px) {
   .MappingsPage-AddRow {
     grid-template-columns: 1fr;

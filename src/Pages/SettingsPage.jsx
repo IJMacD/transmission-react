@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useSavedState } from '../hooks/useSavedState';
+import { DEFAULT_SEARCH_CONFIG, defaultSearchUrl } from './SearchPage';
 
 /**
  * @param {object} props
@@ -18,6 +20,19 @@ export function SettingsPage ({ transmission, sessionData, onSessionUpdated }) {
   });
   const [ saving, setSaving ] = useState(false);
   const [ status, setStatus ] = useState("");
+  const [ searchConfig, setSearchConfig ] = useSavedState("TRANSMISSION_SEARCH_CONFIG", DEFAULT_SEARCH_CONFIG);
+  const [ searchForm, setSearchForm ] = useState(() => ({
+    ...DEFAULT_SEARCH_CONFIG,
+    ...(searchConfig && typeof searchConfig === "object" ? searchConfig : {}),
+  }));
+  const [ searchStatus, setSearchStatus ] = useState("");
+
+  useEffect(() => {
+    setSearchForm({
+      ...DEFAULT_SEARCH_CONFIG,
+      ...(searchConfig && typeof searchConfig === "object" ? searchConfig : {}),
+    });
+  }, [searchConfig]);
 
   useEffect(() => {
     setForm({
@@ -153,6 +168,64 @@ export function SettingsPage ({ transmission, sessionData, onSessionUpdated }) {
           {status && <span className="hint">{status}</span>}
         </div>
       </form>
+
+      <section className="SettingsPage-Section">
+        <h2>Torrent Search</h2>
+        <p className="hint">
+          Default is magnet_search.php on this host. For a more reliable source, point at a
+          Jackett or Prowlarr Torznab URL (e.g. …/api/v2.0/indexers/all/results/torznab).
+        </p>
+        <label className="SettingsPage-Field">
+          <span>Backend URL</span>
+          <input
+            value={searchForm.url}
+            onChange={e => setSearchForm(f => ({ ...f, url: e.target.value }))}
+            placeholder={defaultSearchUrl()}
+          />
+        </label>
+        <label className="SettingsPage-Field">
+          <span>Type</span>
+          <select
+            value={searchForm.type}
+            onChange={e => setSearchForm(f => ({
+              ...f,
+              type: e.target.value === "torznab" ? "torznab" : "json",
+            }))}
+          >
+            <option value="json">PHP / JSON (magnet_search.php)</option>
+            <option value="torznab">Torznab (Jackett / Prowlarr)</option>
+          </select>
+        </label>
+        {searchForm.type === "torznab" && (
+          <label className="SettingsPage-Field">
+            <span>API key</span>
+            <input
+              value={searchForm.apiKey}
+              onChange={e => setSearchForm(f => ({ ...f, apiKey: e.target.value }))}
+              placeholder="Optional / required by your indexer"
+              autoComplete="off"
+            />
+          </label>
+        )}
+        <div className="SettingsPage-Actions">
+          <button
+            type="button"
+            onClick={() => {
+              const next = {
+                url: searchForm.url.trim() || defaultSearchUrl(),
+                type: searchForm.type === "torznab" ? "torznab" : "json",
+                apiKey: searchForm.apiKey || "",
+              };
+              setSearchConfig(next);
+              setSearchForm(next);
+              setSearchStatus("Search settings saved");
+            }}
+          >
+            Save Search Settings
+          </button>
+          {searchStatus && <span className="hint">{searchStatus}</span>}
+        </div>
+      </section>
     </div>
   );
 }

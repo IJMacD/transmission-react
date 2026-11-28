@@ -1,11 +1,22 @@
 export function formatBytes(n) {
   if (n >= 1024 * 1024 * 1024)
-    return `${(n / (1024 * 1024 * 1024)).toFixed(3)} GB`;
+    return `${(n / (1024 * 1024 * 1024)).toFixed(1)} GB`;
   if (n >= 1024 * 1024)
-    return `${(n / (1024 * 1024)).toFixed(3)} MB`;
+    return `${(n / (1024 * 1024)).toFixed(1)} MB`;
   if (n >= 1024)
-    return `${(n / 1024).toFixed(3)} kB`;
+    return `${(n / 1024).toFixed(1)} kB`;
   return `${n.toFixed()} bytes`;
+}
+
+/**
+ * @param {number} n
+ * @returns {string}
+ */
+export function formatRatio(n) {
+  if (!Number.isFinite(n)) {
+    return "0.00";
+  }
+  return n.toFixed(2);
 }
 
 export function formatBytesPerSecond(n) {
@@ -122,11 +133,15 @@ export function torrentInitials (name) {
   if (!name) {
     return "?";
   }
-  const parts = name.replace(/[._]+/g, " ").trim().split(/\s+/).filter(Boolean);
+  const parts = (name.match(/[A-Za-z0-9]+/g) || [])
+    .filter(part => !/^\d+$/.test(part));
   if (parts.length >= 2) {
     return (parts[0][0] + parts[1][0]).toUpperCase();
   }
-  return name.slice(0, 2).toUpperCase();
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+  return "?";
 }
 
 /**
