@@ -583,6 +583,45 @@ export function parseClientName (clientName) {
 }
 
 /**
+ * @param {string} version
+ * @returns {number[]|null}
+ */
+export function parseSemverParts (version) {
+  const match = String(version).match(/\d+(?:\.\d+)*/);
+  if (!match) {
+    return null;
+  }
+  return match[0].split(".").map(part => parseInt(part, 10));
+}
+
+/**
+ * Ascending semver compare. Non-numeric versions sort after numeric ones.
+ * @param {string} a
+ * @param {string} b
+ */
+export function compareSemver (a, b) {
+  const partsA = parseSemverParts(a);
+  const partsB = parseSemverParts(b);
+  if (!partsA && !partsB) {
+    return String(a).localeCompare(String(b));
+  }
+  if (!partsA) {
+    return 1;
+  }
+  if (!partsB) {
+    return -1;
+  }
+  const len = Math.max(partsA.length, partsB.length);
+  for (let i = 0; i < len; i++) {
+    const diff = (partsA[i] || 0) - (partsB[i] || 0);
+    if (diff !== 0) {
+      return diff;
+    }
+  }
+  return String(a).localeCompare(String(b));
+}
+
+/**
  * @param {any[]} peers
  */
 function buildClientStats (peers) {
@@ -602,7 +641,7 @@ function buildClientStats (peers) {
     .map(([family, versions]) => {
       const versionRows = [...versions.entries()]
         .map(([version, count]) => ({ version, count }))
-        .sort((a, b) => b.count - a.count || a.version.localeCompare(b.version));
+        .sort((a, b) => compareSemver(a.version, b.version));
       const count = versionRows.reduce((sum, row) => sum + row.count, 0);
       return { family, count, versions: versionRows };
     })
