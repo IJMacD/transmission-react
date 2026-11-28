@@ -406,6 +406,41 @@ dd > .TreeItem {
   font-weight: 500;
 }
 
+.TorrentTable {
+  margin-top: 0.5rem;
+}
+
+.TorrentTable-Toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.TorrentTable-Filter {
+  flex: 1;
+  max-width: 28rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #d0d0d0;
+  border-radius: 6px;
+  font-size: 0.95rem;
+  background: #fff;
+}
+
+.TorrentTable-Filter:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
+}
+
+.TorrentTable-Count {
+  white-space: nowrap;
+}
+
+.TorrentTable-Empty {
+  margin: 0.5rem 0 0;
+}
+
 .SearchBox {
   flex: 1;
   font-size: 1rem;
